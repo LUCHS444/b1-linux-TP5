@@ -1,0 +1,147 @@
+VM lancée, OS NSD, Réseau: NAT, Réseau 2: Hostonly, Install: Full entrer, Disque: "expace" -> yes
+
+
+Compte rendu blanc:
+
+1. Accès à l’interface
+
+Je me suis connecté à interface web pfSense
+
+Questions:
+
+1: L'adresse IP du LAN est 192.168.56.99
+
+2: L'adresse IP du WAN est 10.0.2.15
+
+3: On utilise HTTPS par ce que le danger principal pour un pare-feu vient souvent de l’intérieur du réseau
+
+4: On doit changer les identifiants par defaut parce qu'ils sont connus publiquement et testés automatiquement par des robots.
+
+
+
+
+
+2. Sécurisation de l’accès administrateur
+
+J'ai modifié les paramètres du compte administrateur.
+
+Questions:
+
+1: Dans pfSense, la gestion des comptes se fait dans System → User Manager. C’est ici qu’on peut modifier le mot de passe de admin, créer d’autres comptes, donner des droits différents (administrateur, lecture seule, VPN…).
+
+2: Un mot de passe robuste est un mot de passe difficile à deviner et difficile à casser par ordinateur. Il doit être long (12–16 caractères), être unique (pas utilisé ailleurs), contenir plusieurs types de caractères : minuscules, majuscules, chiffres, caractères spéciaux.
+
+3: Parce qu’un équipement réseau (routeur / pare-feu) est le point central du réseau. Si un attaquant obtient l’accès administrateur, il peut  modifier les règles du firewall, ouvrir des ports vers Internet, espionner le trafic (sniffing / MITM), rediriger les sites web (DNS hijacking), récupérer les mots de passe des utilisateurs et entrer dans tous les ordinateurs internes
+
+
+
+
+Partie 2 – Comprendre les interfaces réseau
+
+3. Vérification des interfaces
+
+Questions:
+
+1: WAN = Wide Area Network. C’est l’interface reliée  à la box, au modem ou directement au FAI. Elle reçoit , l’adresse IP publique (ou fournie par la box), la passerelle vers Internet. Donc tout le trafic vers Internet passe par le WAN.
+
+2: L’interface LAN. LAN = Local Area Networ. C’est l’interface reliée aux PC, aux téléphones ,aux imprimantes ,au switch. C’est le réseau local  et c’est aussi là que le DHCP distribue les adresses IP, on accède à l’interface web de pfSense.
+
+3: C’est une grosse erreur de configuration. Si WAN et LAN sont échangés. Les PC internes seraient vus comme venant d’Internet donc le pare-feu bloquerait presque tout et il n'y airait plus d’accès Internet. Le vrai réseau Internet arriverait sur le LAN,
+l’interface d’administration de pfSense deviendrait accessible depuis l’extérieur. Conséquence grave: n’importe qui sur Internet pourrait atteindre la page d’administration.
+
+
+
+
+
+
+
+Partie 3 – Configuration des services réseau
+
+4. DHCP
+
+J'ai configuré le serveur DHCP pour le réseau LAN.
+
+Questions:
+
+1: Le DHCP (Dynamic Host Configuration Protocol) attribue automatiquement une adresse IP aux appareils qui arrivent sur le réseau.
+
+Sans DHCP (IP fixe) il faut configurer chaque PC à la main, il y a un risque d’erreur humaine, également des risques de conflits d’adresses (deux machines avec la même IP → plus de réseau)
+
+Avec DHCP la branche fonctionne immédiatement, il n'y a aucune configuration utilisateur, il n'y a pas de doublon d’IP et c'est un gain de temps pour l’administrateur. Donc le DHCP sert surtout à automatiser et fiabiliser l’accès au réseau. 
+
+On réserve les IP fixes uniquement pour les machines importantes (serveur, imprimante réseau, NAS…).
+
+2: La plage doit être dans le même réseau que le LAN mais toute la plage n'est pas disponible
+
+Exemple classique pfSense :
+
+Adresse LAN du pare-feu :
+
+192.168.1.1 /24
+
+Le réseau va de :
+
+192.168.1.1 → 192.168.1.254
+
+On choisit alors une plage DHCP au milieu, par exemple :
+
+192.168.1.50 → 192.168.1.150
+
+Pourquoi ?
+→ pour laisser de la place aux adresses fixes avant et après.
+
+3: Il ne faut jamais mettre dans le DHCP les adresses qui doivent rester fixes. L’adresse du pare-feu (passerelle) 192.168.1.1. Les serveurs NAS, serveur web serveur de fichiers. Les équipements réseau, switch administrable, point d’accès Wi-Fi, imprimante réseau. Les adresses réservées (réservations DHCP ou IP statiques)
+
+Sinon problème :
+le DHCP peut donner cette adresse à un PC donc: conflit d’adresse IP et le réseau devient instable ou encore l'équipement devient inaccessible.
+
+Ubuntu Obtien bien une adresse IP automatiquement
+
+
+
+
+
+
+
+5. DNS
+
+J'ai activé et configuré le résolveur DNS.
+
+Questions:
+
+1: Un pare-feu comme pfSense peut faire serveur DNS (via le DNS Resolver / Unbound) parce qu’il est le point central du réseau, la passerelle par défaut, l’équipement qui voit passer tout le trafic
+
+Donc il peut :
+
+Résoudre les noms de domaine
+(www.google.com -> adresse IP)
+
+Mettre en cache les réponses
+(plus rapide pour les prochaines requêtes)
+
+Filtrer / bloquer certains domaines
+(contrôle parental, sécurité)
+
+Résoudre les noms internes
+(serveur.local vers une IP locale)
+
+C’est logique que le pare-feu fasse DNS, car tous les postes passent par lui.
+
+2:
+
+Si :
+
+ping 8.8.8.8  → OK
+ping google.com → échec
+
+Cela signifie que la connexion Internet fonctionne, que le routage fonctionne, que le WAN fonctionne, mais que le DNS ne fonctionne pas
+
+Pourquoi ?
+
+Parce que 8.8.8.8 = adresse IP directe donc pas besoin de DNS
+
+google.com = nom donc nécessite une résolution DNS
+
+Sans DNS les sites web ne s’ouvrent pas, les mails ne partent pas, les mises à jour ne marchent pas, beaucoup d’applications échouent
+
+Internet fonctionne techniquement, mais impossible d’utiliser les noms de domaine.
