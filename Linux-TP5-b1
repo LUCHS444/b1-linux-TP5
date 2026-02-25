@@ -112,7 +112,7 @@ Questions:
 1: Un pare-feu comme pfSense peut faire serveur DNS (via le DNS Resolver / Unbound) parce qu’il est le point central du réseau, la passerelle par défaut, l’équipement qui voit passer tout le trafic
 
 Donc il peut :
-
+²
 Résoudre les noms de domaine
 (www.google.com -> adresse IP)
 
@@ -145,3 +145,185 @@ google.com = nom donc nécessite une résolution DNS
 Sans DNS les sites web ne s’ouvrent pas, les mails ne partent pas, les mises à jour ne marchent pas, beaucoup d’applications échouent
 
 Internet fonctionne techniquement, mais impossible d’utiliser les noms de domaine.
+
+Partie 4 – Autoriser Internet
+6. Règles pare-feu
+
+Firewall → Rules → LAN
+
+Règle :
+
+Source : LAN net
+
+Destination : any
+
+Protocole : any
+
+Action : Pass
+
+Source : LAN net
+Destination : any
+Protocoles : au minimum TCP/UDP, souvent any pour simplifier.
+
+Tests
+
+Ping pfSense → OK
+
+Ping 8.8.8.8 → OK
+
+nslookup google.com → OK
+
+Accès web → OK
+
+Si problème :
+
+Firewall Logs
+
+NAT
+
+Règles LAN
+
+7. NAT
+
+Firewall → NAT → Outbound
+
+Pourquoi NAT nécessaire ?
+Parce que les IP privées (192.168.x.x) ne sont pas routables sur Internet.
+
+NAT automatique :
+pfSense crée les règles tout seul.
+
+NAT manuel :
+On crée les règles à la main.
+
+Vérification :
+Dans Diagnostics -> States ou logs -> on voit la traduction d’adresse.
+
+Partie 5 – Filtrage
+8. Blocage d’un site
+
+Blocage via règle LAN -> Destination : IP du site > Block.
+
+IP ou nom de domaine ?
+IP plus simple mais moins fiable.
+
+Si HTTPS ?
+Le contenu est chiffré, on ne peut pas voir l’URL précise sans proxy.
+
+Pourquoi contournable ?
+Le site peut changer d’IP ou utiliser CDN.
+
+Logs : Firewall -> Logs -> on voit les paquets bloqués.
+
+9. Blocage catégorie jeux d’argent
+
+Créer un Alias :
+Firewall -> Aliases -> IP -> ajouter plusieurs IP.
+
+Créer UNE règle avec cet alias.
+
+Pourquoi pas une règle par site ?
+Trop long et pas maintenable.
+
+Où créer alias ?
+Firewall -> Aliases
+
+Vérification :
+Logs firewall.
+
+Partie 6 – Plus loin
+10. Blocage réseaux sociaux
+
+Créer un alias "SOCIAL".
+
+Créer règle Block au-dessus de la règle "Pass Any".
+
+Si placée sous Pass Any ?
+Elle ne fonctionne pas car pfSense lit les règles de haut en bas.
+
+11. Règles horaires
+
+Firewall -> Schedules → créer horaire.
+
+Associer à une règle.
+
+Utilité entreprise :
+Limiter réseaux sociaux aux heures de pause.
+
+12. Serveur web Ubuntu
+
+Installation :
+
+sudo apt install apache2
+
+Autoriser :
+
+Source spécifique (ex : 192.168.1.50)
+
+Port 80 uniquement
+
+Filtrer par IP source ? Oui pour restreindre accès.
+Filtrer par port ? Oui pour autoriser seulement HTTP.
+
+Pourquoi le pare-feu protège le LAN ?
+Car tout le trafic passe par lui.
+
+13. Logs
+
+Activer "Log packets that are handled by this rule".
+
+Paquet bloqué : action Block
+Paquet autorisé : action Pass
+
+On voit dans logs :
+
+Règle utilisée
+
+IP source
+
+IP destination
+
+Sens trafic
+
+14. DMZ
+
+Créer interface OPT1 -> réseau 192.168.2.0/24
+
+DMZ : zone intermédiaire pour serveurs accessibles depuis Internet.
+
+Pourquoi isoler ?
+Si serveur piraté, LAN reste protégé.
+
+DMZ vers LAN ? Non normalement bloqué.
+LAN vers DMZ ? Oui si règle autorise.
+
+15. Filtrage MAC
+
+Possible via DHCP static mapping.
+
+Sécurisé ? Non.
+Pourquoi contournable ?
+On peut changer son adresse MAC facilement.
+
+16. Portail captif
+
+Services → Captive Portal
+
+Utilisé :
+
+Hôtels
+
+Écoles
+
+WiFi public
+
+Avantage vs règle simple :
+Permet authentification utilisateur.
+
+17. Sauvegarde / restauration
+
+Diagnostics -> Backup & Restore
+
+Pourquoi essentiel ?
+En cas d’erreur ou panne, on restaure rapidement la config.
+En production, c’est obligatoire.
